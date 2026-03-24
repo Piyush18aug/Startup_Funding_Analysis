@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Startup Funding — Deep Analytics Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui'] },
+          colors: {
+            shopify: {
+              purple: '#8b5cf6',
+              cyan: '#06b6d4',
+              green: '#10b981',
+              blue: '#3b82f6',
+              pink: '#ec4899',
+              orange: '#f97316'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: rgba(255,255,255,0.85);
+      --muted: #64748b;
+      --text: #0f172a;
+      --accent: linear-gradient(135deg, #8b5cf6, #06b6d4);
+    }
+    .dark {
+      --bg: #071033;
+      --card: rgba(15,23,42,0.65);
+      --muted: #94a3b8;
+      --text: #e6eef8;
+      --accent: linear-gradient(135deg, #06b6d4, #8b5cf6);
+    }
+
+    * { transition: all 0.25s ease; scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    /* Background Blobs */
+    .bg-blob {
+      position: fixed;
+      filter: blur(120px);
+      opacity: 0.4;
+      mix-blend-mode: screen;
+      animation: float 9s infinite alternate ease-in-out;
+      z-index: 0;
+    }
+    .blob-1 { width: 480px; height: 480px; left: -140px; top: -120px; background: linear-gradient(135deg, rgba(139,92,246,0.65), rgba(6,182,212,0.5)); }
+    .blob-2 { width: 400px; height: 400px; right: -120px; top: 140px; background: linear-gradient(135deg, rgba(16,185,129,0.55), rgba(59,130,246,0.45)); }
+    @keyframes float {
+      from { transform: translateY(0); }
+      to { transform: translateY(-50px); }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      box-shadow: 0 6px 24px rgba(15,23,42,0.12);
+      padding: 1rem;
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.15);
+      overflow: hidden;
+      position: relative;
+      transition: all 0.3s ease;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.15);
+    }
+
+    /* Muted Text */
+    .muted { color: var(--muted); }
+    .kpi-value {
+      font-weight: 700;
+      font-size: 1.3rem;
+      margin-top: 0.3rem;
+    }
+
+    /* Header */
+    header {
+      backdrop-filter: blur(16px);
+      background: rgba(255,255,255,0.3);
+      border-bottom: 1px solid rgba(255,255,255,0.15);
+    }
+    .dark header { background: rgba(10,18,34,0.4); }
+
+    /* Buttons */
+    button, .btn {
+      transition: all 0.2s ease;
+      transform-origin: center;
+    }
+    button:hover { transform: scale(1.05); }
+
+    /* Chart Canvas */
+    #charts canvas {
+      width: 100% !important;
+      height: 280px !important; /* Increased height for better visibility */
+      max-height: 280px !important;
+    }
+
+    /* Hover Glow */
+    .card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      background: var(--accent);
+      border-radius: 14px;
+      z-index: -1;
+      filter: blur(35px);
+    }
+    .card:hover::after {
+      opacity: 0.35;
+    }
+
+    /* Sidebar and Form */
+    input[type="file"] {
+      display: none;
+    }
+    label[for="fileInput"] {
+      cursor: pointer;
+      background: var(--accent);
+      color: white;
+      text-align: center;
+      font-weight: 600;
+      padding: 0.6rem;
+      border-radius: 6px;
+      transition: all 0.2s ease;
+    }
+    label[for="fileInput"]:hover {
+      transform: scale(1.03);
+    }
+
+    /* Insights */
+    #insights p { margin-bottom: 0.3rem; }
+
+    /* Animations */
+    .fade-in {
+      animation: fadeIn 0.7s ease forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+
+<body class="antialiased">
+  <!-- Blobs -->
+  <div class="bg-blob blob-1"></div>
+  <div class="bg-blob blob-2"></div>
+
+  <!-- Header -->
+  <header class="relative z-10">
+    <div class="mx-auto px-6 py-4 flex justify-between items-center">
+      <div class="flex items-center gap-3">
+        <div class="rounded-lg p-2 bg-gradient-to-r from-purple-500 to-cyan-400 shadow-md">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+            <path d="M3 12h18" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="text-sm muted">Overview</div>
+          <div class="text-xl font-bold tracking-wide">Startup Funding Dashboard</div>
+        </div>
+      </div>
+      <button id="themeToggle" class="px-4 py-2 rounded-md card small font-semibold shadow-md active:scale-95">
+        🌓 Toggle Theme
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="mx-auto px-6 py-6 relative z-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- Sidebar -->
+      <aside class="lg:col-span-3 space-y-6 fade-in">
+        <div class="card">
+          <h3 class="font-semibold text-lg">Upload CSV</h3>
+          <form id="uploadForm" class="mt-3 flex flex-col gap-3">
+            <label for="fileInput">📁 Choose CSV</label>
+            <input id="fileInput" type="file" accept=".csv" />
+            <button id="analyzeBtn" type="submit" class="bg-gradient-to-r from-purple-600 to-cyan-500 text-white py-2 rounded-md font-semibold shadow-md hover:scale-105 active:scale-95">Analyze Data</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <p class="small muted uppercase tracking-wide">Quick Insights</p>
+          <div id="insights" class="mt-3 text-sm muted">Upload CSV to view insights.</div>
+        </div>
+      </aside>
+
+      <!-- Dashboard -->
+      <div class="lg:col-span-9 space-y-6 fade-in">
+        
+        <!-- KPIs -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="card"><p class="muted small">Total Funding</p><div id="totalFunding" class="kpi-value">₹0</div></div>
+          <div class="card"><p class="muted small">Total Startups</p><div id="totalStartups" class="kpi-value">0</div></div>
+          <div class="card"><p class="muted small">Total Investors</p><div id="totalInvestors" class="kpi-value">0</div></div>
+          <div class="card"><p class="muted small">Median Funding</p><div id="medianFunding" class="kpi-value">₹0</div></div>
+          <div class="card"><p class="muted small">Highest Investor</p><div id="topInvestor" class="kpi-value">-</div></div>
+          <div class="card"><p class="muted small">Lowest Investor</p><div id="lowInvestor" class="kpi-value">-</div></div>
+          <div class="card"><p class="muted small">Top Growth Company</p><div id="topCompany" class="kpi-value">-</div></div>
+          <div class="card"><p class="muted small">Loss-Making Company</p><div id="lossCompany" class="kpi-value">-</div></div>
+        </div>
+
+        <!-- Charts -->
+        <section id="charts" class="grid gap-6 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"></section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Scripts -->
+<script>
+/* --------------------------
+  Dashboard: 15 Unique Charts
+  Drop this <script> into your dashboard.html
+  Requires Chart.js already loaded and /analyze returning JSON as discussed
+--------------------------- */
+
+Chart.defaults.maintainAspectRatio = false;
+Chart.defaults.responsive = true;
+
+const byId = id => document.getElementById(id);
+const INR = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+const palette = ['#8b5cf6','#06b6d4','#10b981','#3b82f6','#f97316','#ec4899','#eab308','#0ea5a9','#a855f7','#22c55e'];
+
+let CHARTS = {}; // store chart instances
+
+function colors(n) {
+  return Array.from({length:n}, (_,i) => palette[i % palette.length]);
+}
+
+function destroyAllCharts(){
+  Object.values(CHARTS).forEach(ch => { try { ch.destroy(); } catch(e){} });
+  CHARTS = {};
+  // remove canvases
+  const chartsEl = byId('charts');
+  chartsEl.querySelectorAll('canvas').forEach(c => c.remove());
+}
+
+// helper to create a canvas inside a card with id
+function createCanvasCard(id, title) {
+  const div = document.createElement('div');
+  div.className = 'card p-4';
+  div.innerHTML = `<p class="small muted font-semibold">${title}</p><canvas id="${id}"></canvas>`;
+  byId('charts').appendChild(div);
+  return byId(id);
+}
+
+/* -------------------------
+  Chart creators: each returns a Chart instance
+--------------------------- */
+
+function createPie(id, labels, values, opts = {}) {
+  const ctx = createCanvasCard(id, opts.title || id);
+  return new Chart(ctx, { type:'pie', data:{labels, datasets:[{data:values, backgroundColor: colors(values.length)}] },
+    options: { plugins:{legend:{position:'right'}} } });
+}
+
+function createDoughnut(id, labels, values, opts = {}) {
+  const ctx = createCanvasCard(id, opts.title || id);
+  return new Chart(ctx, { type:'doughnut', data:{labels, datasets:[{data:values, backgroundColor: colors(values.length)}] },
+    options: { cutout: '55%', plugins:{legend:{position:'right'}} } });
+}
+
+function createBar(id, labels, values, opts={horizontal:false, stacked:false, title:id}) {
+  const ctx = createCanvasCard(id, opts.title || title);
+  return new Chart(ctx, {
+    type: opts.horizontal ? 'bar' : 'bar',
+    data: { labels, datasets: [{ label: opts.datasetLabel || '', data: values, backgroundColor: colors(values.length) }] },
+    options: {
+      indexAxis: opts.horizontal ? 'y' : 'x',
+      plugins:{legend:{display:false}},
+      scales: opts.stacked ? { x:{ stacked:true }, y:{ stacked:true } } : undefined
+    }
+  });
+}
+
+function createHorizontalBar(id, labels, values, opts={}) {
+  return createBar(id, labels, values, {...opts, horizontal:true});
+}
+
+function createLine(id, labels, values, opts={fill:false, title:id}) {
+  const ctx = createCanvasCard(id, opts.title || title);
+  return new Chart(ctx, {
+    type:'line',
+    data:{ labels, datasets: [{ label: opts.label||'', data: values, fill: opts.fill, backgroundColor: opts.fill? 'rgba(59,130,246,0.15)' : 'transparent', borderColor: '#3b82f6', tension:0.3 }]},
+    options:{ plugins:{legend:{display:false}} }
+  });
+}
+
+function createArea(id, labels, values, opts={}) {
+  return createLine(id, labels, values, {...opts, fill:true});
+}
+
+function createRadar(id, labels, values, opts={}) {
+  const ctx = createCanvasCard(id, opts.title || id);
+  return new Chart(ctx, { type:'radar', data:{ labels, datasets:[{ label: opts.label||'', data: values, backgroundColor:'rgba(139,92,246,0.25)', borderColor:'#8b5cf6' }] },
+    options:{ plugins:{legend:{display:false}} } });
+}
+
+function createPolar(id, labels, values, opts={}) {
+  const ctx = createCanvasCard(id, opts.title || id);
+  return new Chart(ctx, { type:'polarArea', data:{ labels, datasets:[{ data: values, backgroundColor: colors(values.length) }]},
+    options:{ plugins:{legend:{position:'right'}} }});
+}
+
+function createBubble(id, datasetsObj, opts={}) {
+  // datasetsObj: [{label, x,y,r, backgroundColor}]
+  const ctx = createCanvasCard(id, opts.title || id);
+  return new Chart(ctx, { type:'bubble', data:{ datasets: datasetsObj }, options:{ plugins:{legend:{position:'right'}} }});
+}
+
+function createScatter(id, points, opts={}) {
+  // points: [{x,y}, ...]
+  const ctx = createCanvasCard(id, opts.title || id);
+  return new Chart(ctx, { type:'scatter', data:{ datasets:[{ label: opts.label||'', data: points, backgroundColor:'#06b6d4' }]},
+    options:{ scales:{ x:{ title:{display: !!opts.xLabel, text: opts.xLabel } }, y:{ title:{display: !!opts.yLabel, text: opts.yLabel } }}}});
+}
+
+function createMixedBarLine(id, labels, barValues, lineValues, opts={}) {
+  const ctx = createCanvasCard(id, opts.title || id);
+  return new Chart(ctx, {
+    data: {
+      labels,
+      datasets: [
+        { type:'bar', label: opts.barLabel||'Total', data: barValues, backgroundColor:'#8b5cf6' },
+        { type:'line', label: opts.lineLabel||'Average', data: lineValues, borderColor:'#06b6d4', fill:false, tension:0.2 }
+      ]
+    },
+    options:{ plugins:{legend:{position:'top'}} }
+  });
+}
+
+/* Gauge implementation using Doughnut semicircle */
+function createGauge(id, value, max=1, opts={title:id}) {
+  // value between 0..max
+  const ctx = createCanvasCard(id, opts.title || id);
+  // gauge is a doughnut showing value proportion; draw half-doughnut by rotation & circumference
+  const percent = Math.max(0, Math.min(1, value / max));
+  return new Chart(ctx, {
+    type:'doughnut',
+    data:{ labels:['filled','rest'], datasets:[{ data:[percent, 1-percent], backgroundColor:['#06b6d4','#e6eef8'] }]},
+    options:{ rotation: -Math.PI, circumference: Math.PI, cutout:'70%', plugins:{legend:{display:false}}, elements:{center: {}} }
+  });
+}
+
+/* stacked bar helper: expects matrix of datasets for same labels */
+function createStackedBar(id, labels, datasets, opts={}) {
+  const ctx = createCanvasCard(id, opts.title || id);
+  return new Chart(ctx, {
+    type:'bar',
+    data:{ labels, datasets: datasets.map((d,i)=>({ label: d.label, data: d.data, backgroundColor: palette[i % palette.length] })) },
+    options:{ scales:{ x:{ stacked:true }, y:{ stacked:true } }, plugins:{legend:{position:'top'}} }
+  });
+}
+
+/* grouped bar: multiple datasets side-by-side */
+function createGroupedBar(id, labels, datasets, opts={}) {
+  const ctx = createCanvasCard(id, opts.title || id);
+  return new Chart(ctx, {
+    type:'bar',
+    data: { labels, datasets: datasets.map((d,i)=>({ label: d.label, data: d.data, backgroundColor: palette[i % palette.length] })) },
+    options:{ plugins:{legend:{position:'top'}} }
+  });
+}
+
+/* -----------------------------
+  Render all 15 charts using data returned from backend
+  Accepts `data` in the shape your Flask /analyze returns.
+------------------------------ */
+async function renderAllCharts(data){
+  destroyAllCharts();
+
+  // 1) Pie — Funding by City
+  CHARTS.pie_city = createPie('pie_city', data.cities.labels, data.cities.values, { title: 'Funding by City' });
+
+  // 2) Bar — Top 10 Investors
+  CHARTS.bar_investors = createBar('bar_investors', data.investors.labels, data.investors.values, { title:'Top Investors' });
+
+  // 3) Column (vertical bar) — Top 10 Startups (we'll show as normal bar)
+  CHARTS.column_startups = createBar('column_startups', data.startups.labels, data.startups.values, { title:'Top Startups' });
+
+  // 4) Line — Funding over Years
+  CHARTS.line_years = createLine('line_years', data.trend.labels, data.trend.values, { title:'Funding by Year' });
+
+  // 5) Area — Cumulative Growth (filled line)
+  CHARTS.area_cumulative = createArea('area_cumulative', data.cumulative.labels, data.cumulative.values, { title:'Cumulative Funding Growth' });
+
+  // 6) Doughnut — Funding Type Split
+  if (data.investmentTypes && data.investmentTypes.labels.length)
+    CHARTS.doughnut_types = createDoughnut('doughnut_types', data.investmentTypes.labels, data.investmentTypes.values, { title:'Funding by Type' });
+
+  // 7) Bubble — Startup Growth (Age vs Funding)
+  // Build bubble datasets: use top startups values and age mapping if available
+  {
+    const bubbles = [];
+    // If `data.startupGrowth` exists (array of {label,x,y,r}) use it, else approximate using first 8 startups
+    if (data.startupGrowth && Array.isArray(data.startupGrowth)) {
+      data.startupGrowth.forEach(s => bubbles.push({ label: s.label, data:[{x:s.x,y:s.y,r:s.r || 8}], backgroundColor: colors(1)[0] }));
+    } else {
+      const labels = data.startups.labels.slice(0,8);
+      labels.forEach((lab,i)=>{
+        bubbles.push({ label: lab, data:[{ x: Math.max(1,(i+1)), y: data.startups.values[i] || 0, r: 6 + (i%6) }], backgroundColor: colors(1)[0] });
+      });
+    }
+    CHARTS.bubble_growth = createBubble('bubble_growth', bubbles, { title:'Startup Growth (Age vs Funding)' });
+  }
+
+  // 8) Radar — Industry diversification (Top industries)
+  CHARTS.radar_industries = createRadar('radar_industries', data.industries.labels, data.industries.values, { title:'Industry Diversification' });
+
+  // 9) Scatter — Age vs Average Funding
+  if(data.age && data.age.labels && data.age.values) {
+    const pts = data.age.labels.map((a,i) => ({ x: +a, y: data.age.values[i] }));
+    CHARTS.scatter_age = createScatter('scatter_age', pts, { title:'Age vs Avg Funding', xLabel:'Age (years)', yLabel:'Avg Funding' });
+  }
+
+  // 10) Comparison Chart — Total vs Avg funding per year (mixed bar+line)
+  if(data.avg_by_year && data.trend) {
+    // Align years
+    const years = data.trend.labels;
+    const totalMap = Object.fromEntries(data.trend.labels.map((y,i)=>[y, data.trend.values[i]]));
+    const avgMap = Object.fromEntries(data.avg_by_year.labels.map((y,i)=>[y, data.avg_by_year.values[i]]));
+    const totals = years.map(y => totalMap[y] || 0);
+    const avgs = years.map(y => avgMap[y] || 0);
+    CHARTS.mixed_comp = createMixedBarLine('mixed_comp', years, totals, avgs, { title:'Total vs Average Funding (per Year)', barLabel:'Total', lineLabel:'Average' });
+  }
+
+  // 11) Stacked Bar — Yearly funding split by Industry
+  // BACKEND NOTE: best to supply `industry_by_year` shaped { years:[], industries:[], matrix:[[...]] }
+  // Fallback: approximate by distributing industry totals proportionally across years by year totals.
+  if (data.industries && data.trend) {
+    const years = data.trend.labels;
+    const yearTotals = data.trend.values.map(v => v || 0);
+    const industryTotals = data.industries.values;
+    const industryLabels = data.industries.labels;
+    // Approximate: for each industry, allocate across years proportional to yearly total
+    const datasets = industryLabels.map((ind,i) => ({
+      label: ind,
+      data: yearTotals.map(y => Math.round((industryTotals[i] || 0) * (y / Math.max(1, yearTotals.reduce((a,b)=>a+b,0)))), 0)
+    }));
+    CHARTS.stacked_ind_year = createStackedBar('stacked_ind_year', years, datasets, { title:'Yearly Funding by Industry (approx)' });
+  }
+
+  // 12) Gauge — Overall funding goal progress (assume a target; user can customize)
+  {
+    const target = (data.totals && data.totals.funding) ? data.totals.funding * 1.2 : 1; // goal = 120% of current total
+    const progress = (data.totals && data.totals.funding) ? data.totals.funding / target : 0.6;
+    CHARTS.gauge_goal = createGauge('gauge_goal', progress, 1, { title:'Funding Goal Progress' });
+  }
+
+  // 13) Polar Area — Investor share by funding (use top investors)
+  if(data.investors && data.investors.labels.length) {
+    CHARTS.polar_invest = createPolar('polar_invest', data.investors.labels, data.investors.values, { title:'Investor Share' });
+  }
+
+  // 14) Grouped Bar — City-wise: funding vs startup count
+  // Backend doesn't provide counts per city explicitly; use approximation: derive startup counts from labels if provided
+  {
+    const cityLabels = data.cities.labels;
+    const fundingValues = data.cities.values;
+    // if backend sends city_counts, use them; else approximate counts from funding magnitude (not perfect)
+    const counts = (data.city_counts && data.city_counts.labels && data.city_counts.values)
+      ? data.city_counts.values
+      : cityLabels.map((_,i) => Math.max(1, Math.round(fundingValues[i] / (Math.max(...fundingValues)/10 || 1))));
+    CHARTS.grouped_city = createGroupedBar('grouped_city', cityLabels, [
+      { label:'Funding (scaled)', data: fundingValues.map(v => Math.round(v / 1e6)) },
+      { label:'Startup Count (approx)', data: counts }
+    ], { title:'City: Funding vs Startup Count' });
+  }
+
+  // 15) Mixed Line+Bar — Avg vs Cumulative trend
+  if(data.avg_by_year && data.cumulative) {
+    const years = data.avg_by_year.labels;
+    const avg = data.avg_by_year.values;
+    const cumulMap = Object.fromEntries(data.cumulative.labels.map((y,i)=>[y, data.cumulative.values[i]]));
+    const cumul = years.map(y => cumulMap[y] || 0);
+    CHARTS.mixed_avg_cum = createMixedBarLine('mixed_avg_cum', years, cumul, avg, { title:'Cumulative vs Average Funding', barLabel:'Cumulative', lineLabel:'Average' });
+  }
+
+  // DONE: add small spacing card showing dataset summary (optional)
+  const summary = document.createElement('div');
+  summary.className = 'card p-4';
+  summary.innerHTML = `<p class="small muted font-semibold">Dataset Summary</p>
+    <p>Total Funding: <strong>${INR(data.totals.funding)}</strong></p>
+    <p>Startups: <strong>${data.totals.startups}</strong> | Investors: <strong>${data.totals.investors}</strong></p>`;
+  byId('charts').appendChild(summary);
+}
+
+/* --------------------------
+  Upload handler + fetch dynamic data from /analyze
+--------------------------- */
+document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const file = byId('fileInput').files[0];
+  if (!file) return alert('Please upload a CSV file.');
+
+  // show loading (if your UI has a place; using analyze button text)
+  const analyzeBtn = byId('analyzeBtn');
+  const prevText = analyzeBtn.textContent;
+  analyzeBtn.textContent = 'Analyzing...';
+
+  const form = new FormData();
+  form.append('file', file);
+
+  try {
+    const res = await fetch('/analyze', { method:'POST', body: form });
+    const data = await res.json();
+    if (data.error) {
+      alert('Error: ' + data.error);
+      analyzeBtn.textContent = prevText;
+      return;
+    }
+
+    // render all charts
+    await renderAllCharts(data);
+
+    // update KPIs (basic)
+    if (data.totals) {
+      byId('totalFunding').textContent = INR(data.totals.funding);
+      byId('totalStartups').textContent = data.totals.startups;
+      byId('totalInvestors').textContent = data.totals.investors;
+      // avg_funding field name may be avg_funding or avg_by_year; handle both
+      byId('medianFunding').textContent = INR(data.totals.avg_funding || (data.totals.funding / Math.max(1, data.totals.startups)));
+    }
+    // insights
+    byId('insights').innerHTML = `
+      <p><strong>Top Investor:</strong> ${data.top_investor || '-'}</p>
+      <p><strong>Top Startup:</strong> ${data.top_startup || '-'}</p>
+    `;
+
+  } catch (err) {
+    console.error(err);
+    alert('Analyze failed: ' + err.message);
+  } finally {
+    analyzeBtn.textContent = prevText;
+  }
+});
+
+/* --------------------------
+  Notes / Backend suggestions (for best accuracy)
+  - For correct stacked bar (industry by year) and grouped city counts,
+    add endpoints keys:
+      - industry_by_year: { years: [...], industries: [...], matrix: [[...]] }
+      - city_counts: { labels: [...], values: [...] }
+  - For better bubble chart: provide startupGrowth: [{label,x,y,r}, ...]
+--------------------------- */
+</script>
+
+
+</body>
+</html>
